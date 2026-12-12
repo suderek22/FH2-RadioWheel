@@ -24,7 +24,10 @@ constexpr const char* station_labels[max_stations] = {
 };
 
 constexpr auto opacity_index = max_stations * 2;
-float canvas_numbers[opacity_index + 1]{};
+constexpr auto high_blur_index = opacity_index + 1;
+constexpr auto light_blur_index = high_blur_index + 1;
+constexpr auto canvas_number_count = light_blur_index + 1;
+float canvas_numbers[canvas_number_count]{};
 
 std::string logo(std::size_t index, const std::string& layout) {
     return "<local:FZMaterial Stretch=\"Fill\" ImageSource=\""
@@ -80,7 +83,9 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
 
     std::string xaml = "<Grid><local:FZMaterial "
                        "Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}\" "
-                       "Color=\"#00000000\" /><local:FZMaterial "
+                       "Color=\"#00000000\" Opacity=\"{Binding N17}\" /><local:FZMaterial "
+                       "Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlur}\" "
+                       "Color=\"#00000000\" Opacity=\"{Binding N18}\" /><local:FZMaterial "
                        "Preset=\"{DynamicResource A_FZMaterialPresetRoundtangle_HudItem}\" "
                        "Color=\"#58081019\" />";
     xaml += "<Grid Width=\"1920\" Height=\"1080\" HorizontalAlignment=\"Center\" "
@@ -119,7 +124,7 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
     FH2HudCanvas canvas{};
     canvas.size = FH2_HUD_CANVAS_SIZE_V1;
     canvas.xaml = xaml.c_str();
-    canvas.numbers = opacity_index + 1;
+    canvas.numbers = canvas_number_count;
     canvas.texts = max_stations + 3;
     canvas.switches = max_stations * 2;
     return hud.add_hud_canvas(mod, &canvas) != 0;
@@ -128,7 +133,7 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
 void set_metadata_opacity(const FH2HudInterface& hud, FH2Mod* mod, float opacity) {
     if (canvas_numbers[opacity_index] == opacity) return;
     canvas_numbers[opacity_index] = opacity;
-    hud.set_hud_canvas_numbers(mod, canvas_numbers, opacity_index + 1);
+    hud.set_hud_canvas_numbers(mod, canvas_numbers, canvas_number_count);
 }
 
 void highlight(const FH2HudInterface& hud, FH2Mod* mod,
@@ -148,15 +153,17 @@ void highlight(const FH2HudInterface& hud, FH2Mod* mod,
 }
 
 bool show_hud(const FH2HudInterface& hud, FH2Mod* mod,
-              const Stations& stations, std::size_t count, std::size_t selected) {
+              const Stations& stations, std::size_t count, std::size_t selected, bool light_blur) {
     canvas_numbers[opacity_index] = 0.0f;
+    canvas_numbers[high_blur_index] = light_blur ? 0.0f : 1.0f;
+    canvas_numbers[light_blur_index] = light_blur ? 1.0f : 0.0f;
     for (std::size_t i = 0; i < count; ++i) {
         const double angle = 6.28318530718 * i / count;
         const auto badge = stations[i].badge;
         canvas_numbers[badge * 2] = static_cast<float>(std::round(-290 * std::sin(angle)));
         canvas_numbers[badge * 2 + 1] = static_cast<float>(std::round(290 * std::cos(angle)));
     }
-    hud.set_hud_canvas_numbers(mod, canvas_numbers, opacity_index + 1);
+    hud.set_hud_canvas_numbers(mod, canvas_numbers, canvas_number_count);
     highlight(hud, mod, stations, selected);
     return hud.show_hud_layer(mod, FH2_HUD_PART_CANVAS) != 0;
 }

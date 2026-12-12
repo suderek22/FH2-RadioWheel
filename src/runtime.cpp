@@ -424,7 +424,8 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
         const auto radio = acquire_radio();
         const bool same_radio = radio.module && radio.module == entry_radio;
         release_radio(radio);
-        if (!same_radio || !show_hud(*hud, mod, stations, station_count, entry_index) ||
+        const bool light_blur = api->get_setting(mod, "Blur") == 1;
+        if (!same_radio || !show_hud(*hud, mod, stations, station_count, entry_index, light_blur) ||
             !begin_slow_motion()) {
             hud->show_hud_layer(mod, FH2_HUD_PART_INSTANT);
             cancel_input();
