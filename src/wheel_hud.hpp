@@ -22,6 +22,7 @@ using Stations = std::array<Station, max_stations>;
 bool register_hud(const FH2HudInterface& hud, FH2Mod* mod);
 bool show_hud(const FH2HudInterface& hud, FH2Mod* mod,
               const Stations& stations, std::size_t count, std::size_t selected);
+void set_metadata_opacity(const FH2HudInterface& hud, FH2Mod* mod, float opacity);
 void highlight(const FH2HudInterface& hud, FH2Mod* mod,
                const Stations& stations, std::size_t selected);
 

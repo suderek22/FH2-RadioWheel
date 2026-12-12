@@ -114,6 +114,8 @@ struct NowPlaying {
 
 std::mutex metadata_mutex;
 NowPlaying now_playing;
+NowPlaying displayed_metadata;
+ULONGLONG metadata_fade_start = 0;
 ULONGLONG next_metadata_refresh = 0;
 
 bool safe_copy(void* dst, const void* src, std::size_t size) {
@@ -177,18 +179,42 @@ void observe_property(std::uintptr_t site, const char (&bytes)[Size]) {
     if (hook) api->enable_hooks(mod, hook);
 }
 
+void reset_metadata() {
+    displayed_metadata = {};
+    metadata_fade_start = 0;
+    next_metadata_refresh = 0;
+}
+
 void refresh_metadata() {
-    if (!wheel_open || GetTickCount64() < next_metadata_refresh) return;
-    next_metadata_refresh = GetTickCount64() + 150;
-    NowPlaying snapshot;
-    {
-        std::lock_guard lock(metadata_mutex);
-        snapshot = now_playing;
+    if (!wheel_open) return;
+    const auto now = GetTickCount64();
+    if (now >= next_metadata_refresh) {
+        next_metadata_refresh = now + 100;
+        NowPlaying snapshot;
+        {
+            std::lock_guard lock(metadata_mutex);
+            snapshot = now_playing;
+        }
+        const auto& station = stations[tuned_index];
+        const bool complete = station.badge != 0 && snapshot.track[0] && snapshot.artist[0] &&
+                              std::strcmp(station.key, snapshot.station) == 0;
+        if (complete && (std::strcmp(snapshot.track, displayed_metadata.track) != 0 ||
+                         std::strcmp(snapshot.artist, displayed_metadata.artist) != 0)) {
+            set_metadata_opacity(*hud, mod, 0.0f);
+            displayed_metadata = snapshot;
+            hud->set_hud_canvas_text(mod, max_stations + 1, snapshot.track);
+            hud->set_hud_canvas_text(mod, max_stations + 2, snapshot.artist);
+            // Give the HUD's throttled text bindings time to apply both values.
+            metadata_fade_start = now + 120;
+        }
     }
-    const auto& station = stations[tuned_index];
-    const bool current = station.badge != 0 && std::strcmp(station.key, snapshot.station) == 0;
-    hud->set_hud_canvas_text(mod, max_stations + 1, current ? snapshot.track : "");
-    hud->set_hud_canvas_text(mod, max_stations + 2, current ? snapshot.artist : "");
+
+    if (metadata_fade_start && now >= metadata_fade_start) {
+        const auto elapsed = now - metadata_fade_start;
+        const float opacity = static_cast<float>((std::min)(elapsed / 10, 15ULL)) / 15.0f;
+        set_metadata_opacity(*hud, mod, opacity);
+        if (opacity == 1.0f) metadata_fade_start = 0;
+    }
 }
 
 RadioRef acquire_radio() {
@@ -405,6 +431,7 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
             break;
         }
         tuned_index = entry_index;
+        reset_metadata();
         wheel_open = true;
         capture_camera = true;
         break;
@@ -416,6 +443,7 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
         release_radio(radio);
         if (tuned) {
             tuned_index = index;
+            reset_metadata();
             highlight(*hud, mod, stations, index);
         } else {
             cancel_input();
