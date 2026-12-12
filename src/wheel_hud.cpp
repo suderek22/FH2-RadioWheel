@@ -2,6 +2,7 @@
 
 #include "fh2mod_hud.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -31,13 +32,39 @@ std::string logo(std::size_t index, const std::string& layout) {
            std::string(logo_names[index]) + ".png\" " + layout + " />";
 }
 
+struct ArtworkBounds {
+    int left;
+    int top;
+    int right;
+    int bottom;
+};
+
+// Visible alpha bounds within the game's 196 x 96 stock radio textures.
+constexpr ArtworkBounds ring_artwork[max_stations] = {
+    {118, 19, 191, 92}, // Off
+    {18, 2, 194, 83},   // Pulse
+    {28, 2, 194, 93},   // Bass
+    {52, 2, 194, 84},   // XS
+    {32, 2, 193, 96},   // Levante
+    {4, 41, 192, 93},   // Hospital
+    {3, 39, 196, 96},   // Ninja Tune
+    {4, 36, 192, 93},   // Innovative Leisure
+};
+
 std::string ring_icon(std::size_t index) {
-    if (index != 0) return logo(index, "Width=\"92\" Height=\"45\"");
-    // The stock Off art occupies the right side of its wide texture.
-    return "<Grid Width=\"88\" Height=\"88\" ClipToBounds=\"True\">"
-           "<Canvas Width=\"88\" Height=\"88\">" +
-           logo(0, "Width=\"154\" Height=\"75\" Canvas.Left=\"-75\" Canvas.Top=\"6\"") +
-           "</Canvas></Grid>";
+    constexpr double center = 54.0;
+    constexpr double artwork_radius = 37.0;
+    const auto& bounds = ring_artwork[index];
+    const auto half_diagonal = std::hypot((bounds.right - bounds.left) / 2.0,
+                                          (bounds.bottom - bounds.top) / 2.0);
+    const auto scale = (std::min)(0.72, artwork_radius / half_diagonal);
+    const auto position = [](double value) { return std::to_string(std::lround(value)); };
+    return "<Canvas Width=\"108\" Height=\"108\" ClipToBounds=\"True\">" +
+           logo(index, "Width=\"" + position(196 * scale) +
+                       "\" Height=\"" + position(96 * scale) +
+                       "\" Canvas.Left=\"" + position(center - (bounds.left + bounds.right) * scale / 2) +
+                       "\" Canvas.Top=\"" + position(center - (bounds.top + bounds.bottom) * scale / 2) +
+                       "\"") + "</Canvas>";
 }
 
 } // namespace
