@@ -3,6 +3,7 @@
 #include "fh2mod.h"
 #include "fh2mod_hud.h"
 #include "selection.hpp"
+#include "station_catalog.hpp"
 #include "wheel_hud.hpp"
 
 #include <windows.h>
@@ -33,7 +34,7 @@ constexpr std::uintptr_t controller_active = 0xAB28;
 constexpr int no_slot = -1;
 constexpr float speeds[] = {0.25f, 0.50f, 0.75f};
 
-constexpr Stations stock{{
+constexpr std::array<Station, stock_station_count> stock{{
     {"Radio Off", "StationOff", 0},
     {"Horizon Pulse", "Horizon Pulse", 1},
     {"Bass Arena", "Bass Arena", 2},
@@ -83,6 +84,7 @@ void* (*volatile copy_memory)(void*, const void*, std::size_t) = std::memcpy;
 
 Selection selection;
 Stations stations{};
+std::vector<StationLogo> custom_stations;
 std::size_t station_count = 0;
 std::size_t entry_index = 0;
 std::size_t tuned_index = 0;
@@ -202,8 +204,8 @@ void refresh_metadata() {
                          std::strcmp(snapshot.artist, displayed_metadata.artist) != 0)) {
             set_metadata_opacity(*hud, mod, 0.0f);
             displayed_metadata = snapshot;
-            hud->set_hud_canvas_text(mod, max_stations + 1, snapshot.track);
-            hud->set_hud_canvas_text(mod, max_stations + 2, snapshot.artist);
+            hud->set_hud_canvas_text(mod, track_text, snapshot.track);
+            hud->set_hud_canvas_text(mod, artist_text, snapshot.artist);
             // Give the HUD's throttled text bindings time to apply both values.
             metadata_fade_start = now + 120;
         }
@@ -274,17 +276,21 @@ std::size_t read_stations(char* radio) {
     std::size_t current = max_stations;
     const auto length = read<std::size_t>(radio, 0x88);
     const auto capacity = read<std::size_t>(radio, 0x90);
-    char name[64]{};
+    char name[256]{};
     if (length >= sizeof name || capacity < length) return current;
     const char* data = capacity >= 16 ? read<char*>(radio, 0x78) : radio + 0x78;
     if (!safe_copy(name, data, length)) return current;
 
-    for (const auto& station : stock) {
-        const auto key = station.key;
-        const bool active = std::strcmp(key, name) == 0;
-        if (&station != &stock.front() && !active && station_is_locked(radio, key)) continue;
+    const auto add = [&](const Station& station) {
+        const bool active = std::strcmp(station.key, name) == 0;
+        if (station.badge != 0 && !active && station_is_locked(radio, station.key)) return;
         if (active) current = station_count;
         stations[station_count++] = station;
+    };
+    for (const auto& station : stock) add(station);
+    for (std::size_t index = 0; index < custom_stations.size(); ++index) {
+        const auto& station = custom_stations[index];
+        add({station.name.c_str(), station.name.c_str(), stock_station_count + index, station.path.c_str()});
     }
     return current;
 }
@@ -424,8 +430,7 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
         const auto radio = acquire_radio();
         const bool same_radio = radio.module && radio.module == entry_radio;
         release_radio(radio);
-        const bool light_blur = api->get_setting(mod, "Blur") == 1;
-        if (!same_radio || !show_hud(*hud, mod, stations, station_count, entry_index, light_blur) ||
+        if (!same_radio || !show_hud(*hud, mod, stations, station_count, entry_index) ||
             !begin_slow_motion()) {
             hud->show_hud_layer(mod, FH2_HUD_PART_INSTANT);
             cancel_input();
@@ -489,19 +494,51 @@ void controller_update(char* manager, float frame_seconds) {
     refresh_metadata();
 }
 
+void load_custom_stations() {
+    if (hud->version < 4 || !api->game_dir || !api->game_dir[0]) return;
+
+    for (auto& entry : read_station_logos(api->game_dir)) {
+        // The stock HUD includes an unused Xbox Music placeholder.
+        if (entry.name == "Xbox Music") continue;
+        const auto known = [&](const char* key) { return entry.name == key; };
+        if (std::any_of(stock.begin(), stock.end(), [&](const Station& station) { return known(station.key); }) ||
+            std::any_of(custom_stations.begin(), custom_stations.end(),
+                        [&](const StationLogo& station) { return known(station.name.c_str()); })) continue;
+        if (custom_stations.size() == max_stations - stock_station_count) {
+            api->log(mod, "Radio wheel reached its custom station limit.");
+            break;
+        }
+        const auto line = "Radio wheel discovered custom station " + entry.name + ".";
+        api->log(mod, line.c_str());
+        custom_stations.push_back(std::move(entry));
+    }
+}
+
+template<std::size_t Size>
+bool check_native(std::uintptr_t site, const char (&bytes)[Size], const char* message) {
+    if (matches(site, bytes)) return true;
+    api->log(mod, message);
+    return false;
+}
+
 DWORD WINAPI install_hooks(void*) {
     game = static_cast<char*>(api->wait_for_code(INFINITE));
     if (!game) return 0;
-    if (!matches(controller_update_site, "\xE8\xF8\xEB\xE4\x00") ||
-        !matches(read_pad_site - 9, "\x4C\x8D\x45\xC0\x4C\x03\xC0\x8B\xCF\xE8\x9B\x6D\xFF\xFF\x85\xC0\x0F\x94\xC0") ||
-        !matches(radio_getter, "\x40\x53\x48\x83\xEC\x30\x48\x8B\x49\x08") ||
-        !matches(radio_tuner, "\x40\x53\x48\x83\xEC\x40\x48\x8B\x1D\x7B\xEF\xFF\x02") ||
-        !matches(radio_lock_check, "\x48\x8B\xC4\x48\x89\x58\x08\x48\x89\x68\x10\x48\x89\x70\x18") ||
-        !matches(speed_setter, "\x40\x53\x48\x83\xEC\x20\x48\x8B\xD9\xE8\x82\x15\xCD\x00") ||
-        !matches(0xF773D0, "\x48\x89\x54\x24\x10\x55\x56\x57\x48\x83\xEC\x60")) {
-        api->log(mod, "Radio wheel disabled because the game code differs from the supported build.");
-        return 0;
-    }
+    // The platform validates each original CALL and chains other platform detours.
+    // Validate the surrounding ReadPad instructions and the routines called directly.
+    if (!check_native(read_pad_site - 9, "\x4C\x8D\x45\xC0\x4C\x03\xC0\x8B\xCF",
+                      "Radio wheel could not verify the controller read.") ||
+        !check_native(radio_getter, "\x40\x53\x48\x83\xEC\x30\x48\x8B\x49\x08",
+                      "Radio wheel could not verify the radio module lookup.") ||
+        !check_native(radio_tuner, "\x40\x53\x48\x83\xEC\x40\x48\x8B\x1D\x7B\xEF\xFF\x02",
+                      "Radio wheel could not verify station tuning. Another radio plugin may be active.") ||
+        !check_native(radio_lock_check, "\x48\x8B\xC4\x48\x89\x58\x08\x48\x89\x68\x10\x48\x89\x70\x18",
+                      "Radio wheel could not verify the station lock check.") ||
+        !check_native(speed_setter, "\x40\x53\x48\x83\xEC\x20\x48\x8B\xD9\xE8\x82\x15\xCD\x00",
+                      "Radio wheel could not verify the simulation speed setter.") ||
+        !check_native(0xF773D0, "\x48\x89\x54\x24\x10\x55\x56\x57\x48\x83\xEC\x60",
+                      "Radio wheel could not verify the audio station command.")) return 0;
+    load_custom_stations();
     auto* pad_hook = api->hook_call(mod, "Read radio wheel controller state", game + read_pad_site,
                                   reinterpret_cast<void*>(read_pad), reinterpret_cast<void**>(&original_read));
     auto* update_hook = api->hook_call(mod, "Update radio wheel", game + controller_update_site,

@@ -11,7 +11,6 @@ std::filesystem::path settings_file;
 
 constexpr const char* activation_choices[] = {"LB", "D-pad Left"};
 constexpr const char* speed_choices[] = {"25%", "50%", "75%"};
-constexpr const char* blur_choices[] = {"High", "Light"};
 
 void on_choice_changed(void* user, const char*, int value) {
     const auto key = static_cast<const wchar_t*>(user);
@@ -70,13 +69,10 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
 
     static wchar_t activation_key[] = L"Activation";
     static wchar_t speed_key[] = L"Speed";
-    static wchar_t blur_key[] = L"Blur";
     add_choice(api, mod, "Activation", "Hold to open", activation_choices,
                ARRAYSIZE(activation_choices), activation_key);
     add_choice(api, mod, "Speed", "Offline simulation speed", speed_choices,
                ARRAYSIZE(speed_choices), speed_key);
-    add_choice(api, mod, "Blur", "Blur strength", blur_choices,
-               ARRAYSIZE(blur_choices), blur_key);
 
     FH2Setting updates{};
     updates.size = sizeof updates;

@@ -4,7 +4,7 @@ Status: Approved. The first milestone is an offline free-roam playtest.
 
 ## Player experience
 
-Add an original FH2-styled radial station selector for Forza Horizon 2 on Windows through FH2 Mod Platform. Use the supplied screenshot as a reference for the circular layout, visual focus, and center information. The ring uses FH2's native station logos. The game's Radio Off icon occupies six o'clock. A dim backdrop, muted inactive stations, and a bright outline around the highlighted station keep the selection legible. The ring stays circular and centered across aspect ratios.
+Add an original FH2-styled radial station selector for Forza Horizon 2 on Windows through FH2 Mod Platform. Use the supplied screenshot as a reference for the circular layout, visual focus, and center information. The ring uses FH2's native station logos and discovers custom station logos from the game's overriding radio HUD. The game's Radio Off icon occupies six o'clock. A dim backdrop, muted inactive stations, and a yellow outline around the highlighted station keep the selection legible. The ring stays circular and centered across aspect ratios.
 
 Hold LB by default, or select D-pad Left on the mod settings page. A quick tap performs the configured button's stock action once. Start with a 200 ms hold threshold. While open, aim the right stick to highlight and audibly preview a station through the game radio. Returning the stick to center keeps the last highlight. Release to keep the highlighted station, without retuning if the preview already applied. Opening and releasing without changing selection leaves the radio as it was. Radio Off is a selectable entry. The center uses the highlighted station's full native FH2 logo, with the station name as a fallback for older loaders. The logo stays in place. The track and artist fade in together in fixed rows once the game reports them for the selected station.
 
@@ -15,7 +15,7 @@ Hold LB by default, or select D-pad Left on the mod settings page. A quick tap p
 | Gameplay | Offline free roam at `F:\fh2azitest` | Free roam and races, offline and online |
 | Simulation | Offline slowdown, default 0.25× | Offline slowdown, default 0.25×; full simulation speed online |
 | Speed setting | 0.25×, 0.50×, 0.75× if supported | Same. If variable scaling is unsafe, use fixed 0.25× and omit the selector |
-| Backdrop | Dimming is sufficient | In-game background blur required |
+| Backdrop | Dimming is sufficient | Light in-game background blur |
 | Stations | Available stock stations and Radio Off | Stock stations, Radio Off, and RadioManager custom stations |
 | Selection | Right-stick preview and release to keep | Same interaction in all supported modes |
 
