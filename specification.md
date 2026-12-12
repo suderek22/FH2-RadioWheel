@@ -1,6 +1,6 @@
 # FH2 Radio Wheel specification
 
-Status: Ready for review before implementation. Game integration points below require validation on the test build.
+Status: Approved. The first milestone is an offline free-roam playtest.
 
 ## Player experience
 
@@ -13,8 +13,8 @@ Hold LB by default, or select D-pad Left on the mod settings page. A quick tap p
 | Capability | First in-game test | Public release |
 |---|---|---|
 | Gameplay | Offline free roam at `F:\fh2azitest` | Free roam and races, offline and online |
-| Simulation | Offline slowdown, default 0.25× | Offline slowdown, default 0.25×; full simulation speed online |
-| Speed setting | 0.25×, 0.50×, 0.75× if supported | Same. If variable scaling is unsafe, use fixed 0.25× and omit the selector |
+| Simulation | Offline slowdown, default 0.25Ă— | Offline slowdown, default 0.25Ă—; full simulation speed online |
+| Speed setting | 0.25Ă—, 0.50Ă—, 0.75Ă— if supported | Same. If variable scaling is unsafe, use fixed 0.25Ă— and omit the selector |
 | Backdrop | Dimming is sufficient | In-game background blur required |
 | Stations | Available stock stations and Radio Off | Stock stations, Radio Off, and RadioManager custom stations |
 | Selection | Right-stick preview and release to keep | Same interaction in all supported modes |
