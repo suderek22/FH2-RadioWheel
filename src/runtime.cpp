@@ -8,9 +8,12 @@
 #include <windows.h>
 #include <xinput.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
+#include <string>
 
 namespace radio_wheel {
 namespace {
@@ -31,14 +34,14 @@ constexpr int no_slot = -1;
 constexpr float speeds[] = {0.25f, 0.50f, 0.75f};
 
 constexpr Stations stock{{
-    {"Radio Off", "OFF", "StationOff"},
-    {"Horizon Pulse", "PULSE", "Horizon Pulse"},
-    {"Bass Arena", "BASS", "Bass Arena"},
-    {"Horizon XS", "XS", "Horizon XS"},
-    {"Radio Levante", "RL", "Radio Levante"},
-    {"Hospital Records", "HOSP", "Hospital Records"},
-    {"Ninja Tune", "NINJA", "Ninja Tune"},
-    {"Innovative Leisure", "IL", "Innovative Leisure"},
+    {"Radio Off", "StationOff", 0},
+    {"Horizon Pulse", "Horizon Pulse", 1},
+    {"Bass Arena", "Bass Arena", 2},
+    {"Horizon XS", "Horizon XS", 3},
+    {"Radio Levante", "Radio Levante", 4},
+    {"Hospital Records", "Hospital Records", 5},
+    {"Ninja Tune", "Ninja Tune", 6},
+    {"Innovative Leisure", "Innovative Leisure", 7},
 }};
 
 // The game uses the VC11 std::string layout on these StateFlow call paths.
@@ -101,6 +104,18 @@ bool suppress_until_release = false;
 bool wheel_open = false;
 uint32_t hud_flags = 0;
 
+using RadioPropertyChanged = void (*)(char*, void*);
+
+struct NowPlaying {
+    char station[256]{};
+    char track[256]{};
+    char artist[256]{};
+};
+
+std::mutex metadata_mutex;
+NowPlaying now_playing;
+ULONGLONG next_metadata_refresh = 0;
+
 bool safe_copy(void* dst, const void* src, std::size_t size) {
     if (!src) return false;
     __try {
@@ -123,6 +138,57 @@ bool matches(std::uintptr_t rva, const char (&expected)[Size]) {
     char actual[Size - 1];
     return safe_copy(actual, game + rva, sizeof actual) &&
            std::memcmp(actual, expected, sizeof actual) == 0;
+}
+
+void copy_hud_text(char* control, std::uintptr_t field, char (&output)[256]) {
+    const auto value = read<char*>(control, field);
+    const auto length = read<int>(value, 0x30);
+    wchar_t text[85];
+    if (length <= 0 || !safe_copy(text, read<char*>(value, 0x28),
+                                   sizeof(wchar_t) * (std::min)(length, 85))) return;
+    const auto bytes = WideCharToMultiByte(CP_UTF8, 0, text, (std::min)(length, 85),
+                                           output, sizeof output - 1, nullptr, nullptr);
+    output[bytes] = 0;
+}
+
+template<int Property>
+struct ObserveRadioProperty {
+    static inline RadioPropertyChanged original;
+
+    static void changed(char* control, void* property) {
+        NowPlaying snapshot;
+        copy_hud_text(control, 0x120, snapshot.station);
+        copy_hud_text(control, 0x128, snapshot.artist);
+        copy_hud_text(control, 0x130, snapshot.track);
+        {
+            std::lock_guard lock(metadata_mutex);
+            now_playing = snapshot;
+        }
+        original(control, property);
+    }
+};
+
+template<int Property, std::size_t Size>
+void observe_property(std::uintptr_t site, const char (&bytes)[Size]) {
+    if (!matches(site, bytes)) return;
+    auto* hook = api->hook_call(mod, "Read radio now-playing metadata", game + site,
+                                 reinterpret_cast<void*>(ObserveRadioProperty<Property>::changed),
+                                 reinterpret_cast<void**>(&ObserveRadioProperty<Property>::original));
+    if (hook) api->enable_hooks(mod, hook);
+}
+
+void refresh_metadata() {
+    if (!wheel_open || GetTickCount64() < next_metadata_refresh) return;
+    next_metadata_refresh = GetTickCount64() + 150;
+    NowPlaying snapshot;
+    {
+        std::lock_guard lock(metadata_mutex);
+        snapshot = now_playing;
+    }
+    const auto& station = stations[tuned_index];
+    const bool current = station.badge != 0 && std::strcmp(station.key, snapshot.station) == 0;
+    hud->set_hud_canvas_text(mod, max_stations + 1, current ? snapshot.track : "");
+    hud->set_hud_canvas_text(mod, max_stations + 2, current ? snapshot.artist : "");
 }
 
 RadioRef acquire_radio() {
@@ -391,6 +457,7 @@ void controller_update(char* manager, float frame_seconds) {
     original_update(manager, frame_seconds);
     evaluating_pad = false;
     if (!pad_seen) cancel_input();
+    refresh_metadata();
 }
 
 DWORD WINAPI install_hooks(void*) {
@@ -415,6 +482,10 @@ DWORD WINAPI install_hooks(void*) {
         api->log(mod, "Radio wheel disabled because its controller hooks could not be installed.");
         return 0;
     }
+    // ArtistName, StationName and TrackName changes on the native radio HUD.
+    observe_property<0>(0x78CD66, "\xE8\xE5\x64\xFF\xFF");
+    observe_property<1>(0x78CDEF, "\xE8\x5C\x64\xFF\xFF");
+    observe_property<2>(0x78CE78, "\xE8\xD3\x63\xFF\xFF");
     api->log(mod, "Radio wheel ready for offline driving.");
     return 0;
 }

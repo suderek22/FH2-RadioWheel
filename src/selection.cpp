@@ -50,7 +50,7 @@ Update Selection::tick(const Input& input) {
 
     if (std::hypot(input.stick_x, input.stick_y) < dead_zone) return {};
     const float sector_width = full_circle / static_cast<float>(station_count_);
-    const float angle = std::atan2(input.stick_x, input.stick_y);
+    const float angle = std::atan2(-input.stick_x, -input.stick_y);
     const float highlight_angle = sector_width * static_cast<float>(highlighted_);
     const float difference = std::remainder(angle - highlight_angle, full_circle);
     if (std::abs(difference) <= sector_width * (0.5f + angular_margin_ratio)) return {};

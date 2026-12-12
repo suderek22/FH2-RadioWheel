@@ -13,8 +13,8 @@ constexpr std::size_t max_stations = 8;
 
 struct Station {
     const char* name;
-    const char* initials;
     const char* key;
+    std::size_t badge;
 };
 
 using Stations = std::array<Station, max_stations>;

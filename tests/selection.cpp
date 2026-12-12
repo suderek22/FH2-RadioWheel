@@ -30,10 +30,10 @@ int main() {
     assert(opened.action == Action::open && opened.station == 0);
     input.stick_x = 0.2f;
     assert(wheel.tick(input).action == Action::none);
-    input.stick_x = 0.75f;
-    input.stick_y = 0.65f;
+    input.stick_x = -0.75f;
+    input.stick_y = -0.65f;
     assert(wheel.tick(input).action == Action::none);
-    input.stick_x = 1;
+    input.stick_x = -1;
     input.stick_y = 0;
     auto preview = wheel.tick(input);
     assert(preview.action == Action::preview && preview.station == 1);
@@ -49,9 +49,10 @@ int main() {
     assert(wheel.tick(input).action == Action::none);
     input.now += 200ms;
     assert(wheel.tick(input).action == Action::open);
-    input.stick_x = -1;
+    input.stick_x = 0;
+    input.stick_y = -1;
     preview = wheel.tick(input);
-    assert(preview.action == Action::preview && preview.station == 3);
+    assert(preview.action == Action::preview && preview.station == 0);
     input.available = false;
     auto cancelled = wheel.tick(input);
     assert(cancelled.action == Action::cancel && cancelled.station == 1);

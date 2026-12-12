@@ -4,17 +4,17 @@ Status: Approved. The first milestone is an offline free-roam playtest.
 
 ## Player experience
 
-Add an original FH2-styled radial station selector for Forza Horizon 2 on Windows through FH2 Mod Platform. Use the supplied screenshot as a reference for the circular layout, visual focus, and center information. The ring uses FH2 station branding where local game textures are available, with readable station initials as a fallback. A dim backdrop, muted inactive stations, and a bright outline around the highlighted station keep the selection legible. The ring stays circular and centered across aspect ratios.
+Add an original FH2-styled radial station selector for Forza Horizon 2 on Windows through FH2 Mod Platform. Use the supplied screenshot as a reference for the circular layout, visual focus, and center information. The ring uses compact colored station badges. Radio Off occupies six o'clock and appears as an unlabeled filled dot. A dim backdrop, muted inactive stations, and a bright outline around the highlighted station keep the selection legible. The ring stays circular and centered across aspect ratios.
 
-Hold LB by default, or select D-pad Left on the mod settings page. A quick tap performs the configured button's stock action once. Start with a 200 ms hold threshold. While open, aim the right stick to highlight and audibly preview a station through the game radio. Returning the stick to center keeps the last highlight. Release to keep the highlighted station, without retuning if the preview already applied. Opening and releasing without changing selection leaves the radio as it was. Radio Off is a selectable entry. The center names the highlighted station and shows artist and track when the active provider has that information.
+Hold LB by default, or select D-pad Left on the mod settings page. A quick tap performs the configured button's stock action once. Start with a 200 ms hold threshold. While open, aim the right stick to highlight and audibly preview a station through the game radio. Returning the stick to center keeps the last highlight. Release to keep the highlighted station, without retuning if the preview already applied. Opening and releasing without changing selection leaves the radio as it was. Radio Off is a selectable entry. The center uses the highlighted station's full native FH2 logo, with the station name as a fallback for older loaders. It shows the live track and artist when the game reports them for the selected station.
 
 ## Milestones
 
 | Capability | First in-game test | Public release |
 |---|---|---|
 | Gameplay | Offline free roam at `F:\fh2azitest` | Free roam and races, offline and online |
-| Simulation | Offline slowdown, default 0.25Ă— | Offline slowdown, default 0.25Ă—; full simulation speed online |
-| Speed setting | 0.25Ă—, 0.50Ă—, 0.75Ă— if supported | Same. If variable scaling is unsafe, use fixed 0.25Ă— and omit the selector |
+| Simulation | Offline slowdown, default 0.25× | Offline slowdown, default 0.25×; full simulation speed online |
+| Speed setting | 0.25×, 0.50×, 0.75× if supported | Same. If variable scaling is unsafe, use fixed 0.25× and omit the selector |
 | Backdrop | Dimming is sufficient | In-game background blur required |
 | Stations | Available stock stations and Radio Off | Stock stations, Radio Off, and RadioManager custom stations |
 | Selection | Right-stick preview and release to keep | Same interaction in all supported modes |
