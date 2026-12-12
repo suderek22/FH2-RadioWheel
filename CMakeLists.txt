@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(FH2RadioWheel VERSION 0.2.2 LANGUAGES CXX)
+project(FH2RadioWheel VERSION 0.2.3 LANGUAGES CXX)
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(CTest)

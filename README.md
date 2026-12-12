@@ -8,7 +8,7 @@ A hold-to-open radio wheel for Forza Horizon 2 on Azimuth. This first playtest t
 2. Hold **LB** for about 200 ms. Aim with the **right stick** to hear a station, then release LB to keep it. Radio Off is at the bottom. A quick tap retains the button's stock action.
 3. Switch the activator to **D-pad Left** or change the simulation speed under **Pause → MODS → YOUR MODS → FH2 Radio Wheel**. The default is **25%**, with **50%** and **75%** available. The same page lets you disable GitHub update checks on the next launch.
 
-The test wheel uses FH2's native station logos on a dimmed background. The selected logo stays fixed while the live track and artist fade in together. Native logos require the Platform 2.9.3 HUD interface. Platform 2.9.2 uses text labels. The playable list follows available stock stations. The public release scope in [specification.md](specification.md) includes background blur, races, RadioManager stations, and online play at normal speed.
+The test wheel uses FH2's native station logos over a blurred and dimmed background. The selected logo stays fixed while the live track and artist fade in together. Native logos require the Platform 2.9.3 HUD interface. Platform 2.9.2 uses text labels. The playable list follows available stock stations. The public release scope in [specification.md](specification.md) includes races, RadioManager stations, and online play at normal speed.
 
 ## Build from source
 

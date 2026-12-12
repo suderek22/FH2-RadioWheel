@@ -58,12 +58,15 @@ std::string ring_icon(std::size_t index) {
     const auto half_diagonal = std::hypot((bounds.right - bounds.left) / 2.0,
                                           (bounds.bottom - bounds.top) / 2.0);
     const auto scale = (std::min)(0.72, artwork_radius / half_diagonal);
+    // The mute glyph has an asymmetric shadow in the stock texture.
+    const double center_x = center + (index == 0 ? 2.0 : 0.0);
+    const double center_y = center + (index == 0 ? 5.0 : 0.0);
     const auto position = [](double value) { return std::to_string(std::lround(value)); };
     return "<Canvas Width=\"108\" Height=\"108\" ClipToBounds=\"True\">" +
            logo(index, "Width=\"" + position(196 * scale) +
                        "\" Height=\"" + position(96 * scale) +
-                       "\" Canvas.Left=\"" + position(center - (bounds.left + bounds.right) * scale / 2) +
-                       "\" Canvas.Top=\"" + position(center - (bounds.top + bounds.bottom) * scale / 2) +
+                       "\" Canvas.Left=\"" + position(center_x - (bounds.left + bounds.right) * scale / 2) +
+                       "\" Canvas.Top=\"" + position(center_y - (bounds.top + bounds.bottom) * scale / 2) +
                        "\"") + "</Canvas>";
 }
 
@@ -76,6 +79,8 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
     if (!hud.add_hud_layer(mod, &layer)) return false;
 
     std::string xaml = "<Grid><local:FZMaterial "
+                       "Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}\" "
+                       "Color=\"#00000000\" /><local:FZMaterial "
                        "Preset=\"{DynamicResource A_FZMaterialPresetRoundtangle_HudItem}\" "
                        "Color=\"#58081019\" />";
     xaml += "<Grid Width=\"1920\" Height=\"1080\" HorizontalAlignment=\"Center\" "
