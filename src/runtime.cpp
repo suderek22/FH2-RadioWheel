@@ -271,6 +271,25 @@ bool tune(char* radio, std::size_t index) {
     }
 }
 
+bool has_xbox_music(char* radio) {
+    // The native station map is keyed by station number. Xbox Music Radio can
+    // populate it at startup or on the first stock station change.
+    constexpr int xbox_station_id = 8;
+    auto* head = read<char*>(radio, 0x68);
+    auto* node = read<char*>(head, 0x08);
+    for (unsigned depth = 0; node && node != head && depth < 32; ++depth) {
+        const auto key = read<int>(node, 0x20);
+        if (key == xbox_station_id) {
+            char name[11]{};
+            return read<std::size_t>(node, 0x38) == 10 &&
+                   read<std::size_t>(node, 0x40) == 15 &&
+                   safe_copy(name, node + 0x28, 10) && std::strcmp(name, "Xbox Music") == 0;
+        }
+        node = read<char*>(node, key < xbox_station_id ? 0x10 : 0x00);
+    }
+    return false;
+}
+
 std::size_t read_stations(char* radio) {
     stations = {};
     station_count = 0;
@@ -285,14 +304,27 @@ std::size_t read_stations(char* radio) {
 
     const auto add = [&](const Station& station) {
         const bool active = std::strcmp(station.key, name) == 0;
-        if (station.badge != 0 && !active && station_is_locked(radio, station.key)) return;
+        if (station.badge != 0 && !active && station_is_locked(radio, station.key)) return false;
         if (active) current = station_count;
         stations[station_count++] = station;
+        return true;
     };
     for (const auto& station : stock) add(station);
-    for (std::size_t index = 0; index < custom_stations.size(); ++index) {
-        const auto& station = custom_stations[index];
-        add({station.name.c_str(), station.name.c_str(), stock_station_count + index, station.path.c_str()});
+    auto badge = stock_station_count;
+    if (hud->version >= 4 &&
+        (std::strcmp(name, "Xbox Music") == 0 || has_xbox_music(radio))) {
+        if (add({"Xbox Music", "Xbox Music", badge,
+                 "/ForzaUI;component/Textures/Anthem/HUD/HUD_RadioIcon_Xbox_Music.png"})) ++badge;
+    }
+    const auto active_custom = std::find_if(custom_stations.begin(), custom_stations.end(),
+        [&](const StationLogo& station) { return station.name == name; });
+    for (auto station = custom_stations.begin(); station != custom_stations.end(); ++station) {
+        if (badge == max_stations) break;
+        // Reserve the last slot for the active custom station if Xbox Music
+        // and the custom stations together exceed the wheel's capacity.
+        if (badge == max_stations - 1 && active_custom != custom_stations.end() &&
+            station < active_custom) continue;
+        if (add({station->name.c_str(), station->name.c_str(), badge, station->path.c_str()})) ++badge;
     }
     return current;
 }
@@ -511,7 +543,7 @@ void load_custom_stations() {
     if (hud->version < 4 || !api->game_dir || !api->game_dir[0]) return;
 
     for (auto& entry : read_station_logos(api->game_dir)) {
-        // The stock HUD includes an unused Xbox Music placeholder.
+        // Xbox Music is offered based on the live native station list.
         if (entry.name == "Xbox Music") continue;
         const auto known = [&](const char* key) { return entry.name == key; };
         if (std::any_of(stock.begin(), stock.end(), [&](const Station& station) { return known(station.key); }) ||
@@ -539,13 +571,14 @@ DWORD WINAPI install_hooks(void*) {
     if (!game) return 0;
     // The platform validates each original CALL and chains other platform detours.
     // Validate the surrounding ReadPad instructions and the routines called directly.
+    // Check inside the station query so Xbox Music Radio can hook its entry for tracing.
     if (!check_native(read_pad_site - 9, "\x4C\x8D\x45\xC0\x4C\x03\xC0\x8B\xCF",
                       "Radio wheel could not verify the controller read.") ||
         !check_native(radio_getter, "\x40\x53\x48\x83\xEC\x30\x48\x8B\x49\x08",
                       "Radio wheel could not verify the radio module lookup.") ||
         !check_native(radio_tuner, "\x40\x53\x48\x83\xEC\x40\x48\x8B\x1D\x7B\xEF\xFF\x02",
                       "Radio wheel could not verify station tuning. Another radio plugin may be active.") ||
-        !check_native(radio_lock_check, "\x48\x8B\xC4\x48\x89\x58\x08\x48\x89\x68\x10\x48\x89\x70\x18",
+        !check_native(radio_lock_check + 0x39, "\xE8\x82\x39\xBC\xFF\x48\x8B\x4F\x60\x48\x8D\x54\x24\x20",
                       "Radio wheel could not verify the station lock check.") ||
         !check_native(0xF773D0, "\x48\x89\x54\x24\x10\x55\x56\x57\x48\x83\xEC\x60",
                       "Radio wheel could not verify the audio station command.")) return 0;
