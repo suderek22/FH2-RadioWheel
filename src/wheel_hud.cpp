@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace radio_wheel {
 namespace {
@@ -25,7 +26,12 @@ constexpr const char* station_labels[stock_station_count] = {
 
 constexpr auto opacity_index = 0;
 constexpr auto first_custom_text = 3;
-float canvas_numbers[1 + max_stations * 2]{};
+constexpr auto xbox_logo_offset_index = 1 + max_stations * 2;
+float canvas_numbers[xbox_logo_offset_index + 1]{};
+
+std::size_t number_count(const FH2HudInterface& hud) {
+    return hud.version >= 4 ? std::size(canvas_numbers) : 1 + stock_station_count * 2;
+}
 
 std::size_t capacity(const FH2HudInterface& hud) {
     return hud.version >= 4 ? max_stations : stock_station_count;
@@ -73,8 +79,13 @@ std::string ring_icon(std::size_t index) {
     const double center_x = center + (index == 0 ? 2.0 : 0.0);
     const double center_y = center + (index == 0 ? 5.0 : 0.0);
     const auto position = [](double value) { return std::to_string(std::lround(value)); };
-    return "<Canvas Width=\"108\" Height=\"108\" ClipToBounds=\"True\">" +
-           logo(index, "Width=\"" + position(196 * scale) +
+    std::string canvas = "<Canvas Width=\"108\" Height=\"108\" ClipToBounds=\"True\">";
+    // Xbox Music occupies the first custom slot when present.
+    if (index == stock_station_count) {
+        canvas += "<Canvas.RenderTransform><TranslateTransform Y=\"{Binding N" +
+                  std::to_string(xbox_logo_offset_index) + "}\" /></Canvas.RenderTransform>";
+    }
+    return canvas + logo(index, "Width=\"" + position(196 * scale) +
                        "\" Height=\"" + position(96 * scale) +
                        "\" Canvas.Left=\"" + position(center_x - (bounds.left + bounds.right) * scale / 2) +
                        "\" Canvas.Top=\"" + position(center_y - (bounds.top + bounds.bottom) * scale / 2) +
@@ -131,7 +142,7 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
     FH2HudCanvas canvas{};
     canvas.size = FH2_HUD_CANVAS_SIZE_V1;
     canvas.xaml = xaml.c_str();
-    canvas.numbers = 1 + slots * 2;
+    canvas.numbers = number_count(hud);
     canvas.texts = first_custom_text + slots - stock_station_count;
     canvas.switches = slots * 2;
     return hud.add_hud_canvas(mod, &canvas) != 0;
@@ -140,7 +151,7 @@ bool register_hud(const FH2HudInterface& hud, FH2Mod* mod) {
 void set_metadata_opacity(const FH2HudInterface& hud, FH2Mod* mod, float opacity) {
     if (canvas_numbers[opacity_index] == opacity) return;
     canvas_numbers[opacity_index] = opacity;
-    hud.set_hud_canvas_numbers(mod, canvas_numbers, 1 + capacity(hud) * 2);
+    hud.set_hud_canvas_numbers(mod, canvas_numbers, number_count(hud));
 }
 
 void highlight(const FH2HudInterface& hud, FH2Mod* mod,
@@ -162,14 +173,18 @@ void highlight(const FH2HudInterface& hud, FH2Mod* mod,
 bool show_hud(const FH2HudInterface& hud, FH2Mod* mod,
               const Stations& stations, std::size_t count, std::size_t selected) {
     canvas_numbers[opacity_index] = 0.0f;
+    canvas_numbers[xbox_logo_offset_index] = 0.0f;
     for (std::size_t i = 0; i < count; ++i) {
         const double angle = 6.28318530718 * i / count;
         const auto badge = stations[i].badge;
         canvas_numbers[badge * 2 + 1] = static_cast<float>(std::round(-290 * std::sin(angle)));
         canvas_numbers[badge * 2 + 2] = static_cast<float>(std::round(290 * std::cos(angle)));
+        if (badge == stock_station_count && std::string_view(stations[i].key) == "Xbox Music") {
+            canvas_numbers[xbox_logo_offset_index] = -9.0f;
+        }
         if (badge >= stock_station_count) hud.set_hud_canvas_text(mod, custom_text(badge), stations[i].logo);
     }
-    hud.set_hud_canvas_numbers(mod, canvas_numbers, 1 + capacity(hud) * 2);
+    hud.set_hud_canvas_numbers(mod, canvas_numbers, number_count(hud));
     highlight(hud, mod, stations, selected);
     return hud.show_hud_layer(mod, FH2_HUD_PART_CANVAS) != 0;
 }
