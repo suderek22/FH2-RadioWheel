@@ -91,6 +91,7 @@ std::size_t entry_index = 0;
 std::size_t tuned_index = 0;
 char* entry_radio = nullptr;
 char* speed_owner = nullptr;
+bool slow_motion_ready = false;
 float previous_speed = 1.0f;
 float applied_speed = 1.0f;
 int selected_slot = no_slot;
@@ -327,16 +328,17 @@ bool write_speed(char* manager, float value) {
 }
 
 bool begin_slow_motion() {
+    if (!slow_motion_ready || api->playing_online()) return false;
     char* manager = game_manager();
     if (!manager || !read<unsigned char>(manager, 0x2C) ||
-        read<unsigned char>(manager, 0x37) || api->playing_online()) return false;
+        read<unsigned char>(manager, 0x37)) return false;
     const float prior = read<float>(manager, 0x48);
     if (prior != 1.0f) return false;
 
     const int choice = api->get_setting(mod, "Speed");
     applied_speed = speeds[choice >= 0 && choice < 3 ? choice : 0];
     previous_speed = prior;
-    if (!write_speed(manager, applied_speed)) return false;
+    if (api->playing_online() || !write_speed(manager, applied_speed)) return false;
     speed_owner = manager;
     set_slow_audio(applied_speed);
     return true;
@@ -356,7 +358,7 @@ void close_wheel(bool cancel) {
     restore_speed();
     hud->show_hud_layer(mod, FH2_HUD_PART_INSTANT);
     wheel_open = false;
-    if (cancel && tuned_index != entry_index && !api->playing_online()) {
+    if (cancel && tuned_index != entry_index) {
         auto radio = acquire_radio();
         if (radio.module == entry_radio) tune(radio.module, entry_index);
         release_radio(radio);
@@ -366,10 +368,13 @@ void close_wheel(bool cancel) {
 
 bool available() {
     constexpr auto needed = FH2_HUD_AVAILABLE | FH2_HUD_ON_SCREEN;
-    if (!focus || !free_roam || (hud_flags & needed) != needed || api->playing_online()) return false;
-    return !wheel_open || (!(hud_flags & (FH2_HUD_TAKEN | FH2_HUD_LAPSED)) &&
-                          game_manager() == speed_owner &&
-                          read<float>(speed_owner, 0x48) == applied_speed);
+    if (!focus || !free_roam || (hud_flags & needed) != needed) return false;
+    if (!wheel_open) return true;
+    if (hud_flags & (FH2_HUD_TAKEN | FH2_HUD_LAPSED)) return false;
+    // Normal-speed wheels never own the simulation clock. If online play starts
+    // during an offline hold, cancel and restore the clock before accepting input.
+    return !speed_owner || (!api->playing_online() && game_manager() == speed_owner &&
+                            read<float>(speed_owner, 0x48) == applied_speed);
 }
 
 void cancel_input() {
@@ -434,7 +439,7 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
         const bool same_radio = radio.module && radio.module == entry_radio;
         release_radio(radio);
         if (!same_radio || !show_hud(*hud, mod, stations, station_count, entry_index) ||
-            !begin_slow_motion()) {
+            !(api->playing_online() || begin_slow_motion())) {
             hud->show_hud_layer(mod, FH2_HUD_PART_INSTANT);
             cancel_input();
             break;
@@ -443,6 +448,11 @@ DWORD read_pad(DWORD slot, std::uint64_t id, XINPUT_STATE* output) {
         reset_metadata();
         wheel_open = true;
         capture_camera = true;
+        static bool logged_online_open = false;
+        if (!logged_online_open && !speed_owner && api->playing_online()) {
+            api->log(mod, "Opened the radio wheel in online free roam at normal speed.");
+            logged_online_open = true;
+        }
         break;
     }
     case Action::preview: {
@@ -537,10 +547,13 @@ DWORD WINAPI install_hooks(void*) {
                       "Radio wheel could not verify station tuning. Another radio plugin may be active.") ||
         !check_native(radio_lock_check, "\x48\x8B\xC4\x48\x89\x58\x08\x48\x89\x68\x10\x48\x89\x70\x18",
                       "Radio wheel could not verify the station lock check.") ||
-        !check_native(speed_setter, "\x40\x53\x48\x83\xEC\x20\x48\x8B\xD9\xE8\x82\x15\xCD\x00",
-                      "Radio wheel could not verify the simulation speed setter.") ||
         !check_native(0xF773D0, "\x48\x89\x54\x24\x10\x55\x56\x57\x48\x83\xEC\x60",
                       "Radio wheel could not verify the audio station command.")) return 0;
+    if (!api->playing_online()) {
+        slow_motion_ready = check_native(speed_setter,
+            "\x40\x53\x48\x83\xEC\x20\x48\x8B\xD9\xE8\x82\x15\xCD\x00",
+            "Radio wheel could not verify the offline simulation speed setter.");
+    }
     load_custom_stations();
     auto* pad_hook = api->hook_call(mod, "Read radio wheel controller state", game + read_pad_site,
                                   reinterpret_cast<void*>(read_pad), reinterpret_cast<void**>(&original_read));
@@ -555,8 +568,9 @@ DWORD WINAPI install_hooks(void*) {
     observe_property<0>(0x78CD66, "\xE8\xE5\x64\xFF\xFF");
     observe_property<1>(0x78CDEF, "\xE8\x5C\x64\xFF\xFF");
     observe_property<2>(0x78CE78, "\xE8\xD3\x63\xFF\xFF");
-    install_slow_audio(api, mod, game);
-    api->log(mod, "Radio wheel ready for offline driving.");
+    if (slow_motion_ready && !api->playing_online()) install_slow_audio(api, mod, game);
+    api->log(mod, api->playing_online() ? "Radio wheel ready for online free roam at normal speed."
+                                        : "Radio wheel ready for offline free roam.");
     return 0;
 }
 

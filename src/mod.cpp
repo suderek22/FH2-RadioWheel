@@ -58,7 +58,6 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     info.platform_version = "2.9.2";
     info.check_updates = check_updates;
     info.description = "Select a radio station using the controller's right stick.";
-    info.offline_only = 1;
 
     FH2Mod* mod = api->register_mod(&info);
     if (!mod) return 0;
