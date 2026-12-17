@@ -3,6 +3,7 @@
 #include "fh2mod.h"
 #include "fh2mod_hud.h"
 #include "selection.hpp"
+#include "slow_audio.hpp"
 #include "station_catalog.hpp"
 #include "wheel_hud.hpp"
 
@@ -337,10 +338,12 @@ bool begin_slow_motion() {
     previous_speed = prior;
     if (!write_speed(manager, applied_speed)) return false;
     speed_owner = manager;
+    set_slow_audio(applied_speed);
     return true;
 }
 
 void restore_speed() {
+    set_slow_audio(1.0f);
     if (speed_owner && game_manager() == speed_owner &&
         read<float>(speed_owner, 0x48) == applied_speed) {
         write_speed(speed_owner, previous_speed);
@@ -552,6 +555,7 @@ DWORD WINAPI install_hooks(void*) {
     observe_property<0>(0x78CD66, "\xE8\xE5\x64\xFF\xFF");
     observe_property<1>(0x78CDEF, "\xE8\x5C\x64\xFF\xFF");
     observe_property<2>(0x78CE78, "\xE8\xD3\x63\xFF\xFF");
+    install_slow_audio(api, mod, game);
     api->log(mod, "Radio wheel ready for offline driving.");
     return 0;
 }

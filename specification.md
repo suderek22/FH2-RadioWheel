@@ -12,7 +12,7 @@ Hold LB by default, or select D-pad Left on the mod settings page. A quick tap p
 
 | Capability | First in-game test | Public release |
 |---|---|---|
-| Gameplay | Offline free roam at `F:\fh2azitest` | Free roam and races, offline and online |
+| Gameplay | Offline free roam at the dedicated Azimuth test installation | Free roam and races, offline and online |
 | Simulation | Offline slowdown, default 0.25× | Offline slowdown, default 0.25×; full simulation speed online |
 | Speed setting | 0.25×, 0.50×, 0.75× if supported | Same. If variable scaling is unsafe, use fixed 0.25× and omit the selector |
 | Backdrop | Dimming is sufficient | Light in-game background blur |
@@ -27,7 +27,7 @@ Hold LB by default, or select D-pad Left on the mod settings page. A quick tap p
 - Build a native Windows x64 DLL with CMake and MSVC. Use the published FH2 Mod Platform SDK, and pin the exact upstream revision. The test installation contains Azimuth 1.0.4 (SHA-256 `56D2C9CB6CCF3AE1836DEE9676B64285F3A247EFA2D12CF02C6C742696B3B092`). Its current log reports FH2 Mod Platform 2.9.2, API 12, loaded as `DWrite.dll`. Probe the actual HUD and pad interfaces and their limits at runtime. Start with features supported by the installed loader and document any minimum version change before shipping.
 - Register through `fh2mod_init` and `FH2ModInfo`. Register the activation selector and, if supported, the offline speed selector on the mod's YOUR MODS page. Persist choices through platform configuration. Apply binding and speed changes on the next hold. Report missing capabilities with actionable platform log messages.
 - Set `github_repo` to `suderek22/FH2-RadioWheel`. Use the platform's background GitHub Releases check with a persistent opt-out. Keep the release tag, CMake version, registered version, and Windows resource version synchronized from one semantic version. Compile a Windows `VERSIONINFO` resource with numeric file/product versions, corresponding string versions, and `suderek` in the Details-tab copyright and company fields.
-- Package a DLL for `fh2-mods` and any required mod assets, with installation instructions for the required loader. Work in `H:\FH2\FH2-RadioWheel` on `initial-dev`. Use normal Git commits and pushes to that branch, with no Copilot or Codex coauthor trailers.
+- Package a DLL for `fh2-mods` and any required mod assets, with installation instructions for the required loader. Work in the local repository checkout on `initial-dev`. Use normal Git commits and pushes to that branch, with no Copilot or Codex coauthor trailers.
 
 ### Controller and wheel state
 

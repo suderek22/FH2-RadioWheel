@@ -10,6 +10,8 @@ A hold-to-open radio wheel for Forza Horizon 2 on Azimuth. This first playtest t
 
 The test wheel uses FH2's native station logos over a lightly blurred and dimmed background. The active station has a yellow ring. The selected logo stays fixed while the live track and artist fade in together. Native logos require the Platform 2.9.3 HUD interface. Platform 2.9.2 uses text labels. The playable list follows unlocked stock stations and discovers up to eight custom stations from RadioManager on Platform 2.9.3. The public release scope in [specification.md](specification.md) includes races and online play at normal speed.
 
+During offline slow motion, the wheel lowers the pitch of supported gameplay audio and applies a low-pass filter. Radio plays at normal pitch. Releasing the button restores the gameplay mix.
+
 ## Build from source
 
 Use a Windows x64 toolchain with CMake 3.21 or newer. The first playtest was built with LLVM-MinGW and Ninja. CMake fetches the pinned FH2 Mod Platform headers.
